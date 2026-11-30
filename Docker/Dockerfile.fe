@@ -1,5 +1,5 @@
 # Node.js build
-FROM node:18-alpine as node_build
+FROM node:24-alpine as node_build
 
 ARG YARN_BUILD_COMMAND
 WORKDIR /app
