@@ -40,8 +40,6 @@
             //// app.UseFacebookAuthentication(
             ////   appId: "",
             ////   appSecret: "");
-
-            app.UseGoogleAuthentication();
         }
     }
 }
