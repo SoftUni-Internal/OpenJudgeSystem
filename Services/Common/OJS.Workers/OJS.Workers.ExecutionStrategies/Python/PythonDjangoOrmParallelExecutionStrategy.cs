@@ -1,4 +1,4 @@
-﻿#nullable disable
+#nullable disable
 namespace OJS.Workers.ExecutionStrategies.Python;
 
 using Microsoft.Extensions.Logging;
@@ -32,6 +32,7 @@ public class PythonDjangoOrmParallelExecutionStrategy<TSettings> : PythonDjangoO
     private const string TestRunnerModuleName = "ojs_judge_test_runner";
     private const string TestRunnerClassName = "OjsJsonTestRunner";
     private const string ReportPathPlaceholder = "__OJS_REPORT_PATH__";
+    private const string TracebackHeader = "Traceback (most recent call last):";
 
     // Django test runner that records the outcome of every test and writes them to a JSON report.
     // Each result is mapped to the label (tests.test_N) of the test file it belongs to.
@@ -189,6 +190,13 @@ public class PythonDjangoOrmParallelExecutionStrategy<TSettings> : PythonDjangoO
 
         this.FixReceivedOutput(processExecutionResult);
 
+        // A process killed for exceeding the time limit is a time limit, even though the executor marks any run
+        // with error output as a runtime error (and Django always writes to the error output).
+        if (processExecutionResult.ProcessWasKilled)
+        {
+            processExecutionResult.Type = ProcessExecutionResultType.TimeLimit;
+        }
+
         Dictionary<string, string> messagesByLabel;
         if (!File.Exists(reportPath))
         {
@@ -289,9 +297,7 @@ public class PythonDjangoOrmParallelExecutionStrategy<TSettings> : PythonDjangoO
         var failures = records.Where(r => FailingOutcomes.Contains(r.Outcome)).ToList();
         if (failures.Count > 0)
         {
-            return string.Join(
-                Environment.NewLine,
-                failures.Select(f => string.IsNullOrWhiteSpace(f.Message) ? $"{f.Outcome}: {f.TestId}" : f.Message.Trim()));
+            return string.Join(Environment.NewLine, failures.Select(GetFailureMessage));
         }
 
         // Pass only if the file contained tests, every found test has a passing result,
@@ -302,6 +308,37 @@ public class PythonDjangoOrmParallelExecutionStrategy<TSettings> : PythonDjangoO
             passedTestIds.SetEquals(foundTestIds);
 
         return allTestsPassed ? TestPassedMessage : FailingTestsNotCapturedMessage;
+    }
+
+    /// <summary>
+    /// Returns the exception part of a failure's traceback, e.g. "AssertionError: '-rating' not found in ['rating']",
+    /// like <see cref="PythonCodeExecuteAgainstUnitTestsExecutionStrategy{TSettings}.FailedTestsRegex"/> does for the
+    /// non-parallel strategy. The exception starts at the first non-indented line after the last
+    /// "Traceback (most recent call last):" line (frames and code lines are indented) and may span several lines,
+    /// e.g. the diff of an assertEqual. Falls back to the whole message if no traceback is found.
+    /// </summary>
+    private static string GetFailureMessage(TestRecord record)
+    {
+        if (string.IsNullOrWhiteSpace(record.Message))
+        {
+            return $"{record.Outcome}: {record.TestId}";
+        }
+
+        var lines = record.Message.Replace("\r\n", "\n").Split('\n');
+        var tracebackIndex = Array.FindLastIndex(lines, l => l.StartsWith(TracebackHeader, StringComparison.Ordinal));
+        if (tracebackIndex < 0)
+        {
+            return record.Message.Trim();
+        }
+
+        var exceptionIndex = Array.FindIndex(
+            lines,
+            tracebackIndex + 1,
+            l => l.Length > 0 && !char.IsWhiteSpace(l[0]));
+
+        return exceptionIndex < 0
+            ? record.Message.Trim()
+            : string.Join(Environment.NewLine, lines[exceptionIndex..]).Trim();
     }
 
     private class TestReport

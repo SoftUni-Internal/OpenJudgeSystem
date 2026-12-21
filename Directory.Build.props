@@ -10,7 +10,7 @@
 
   <PropertyGroup>
       <AnalysisLevel>latest-Recommended</AnalysisLevel>
-      <AnalysisLevelStyle>Recommended</AnalysisLevelStyle>
+      <AnalysisLevelStyle>latest-Recommended</AnalysisLevelStyle>
   </PropertyGroup>
 
   <PropertyGroup>
