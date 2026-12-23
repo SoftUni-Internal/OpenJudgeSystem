@@ -16,6 +16,8 @@ using static OJS.Workers.Common.Constants;
 public class PythonCodeExecuteAgainstUnitTestsExecutionStrategy<TSettings> : PythonExecuteAndCheckExecutionStrategy<TSettings>
     where TSettings : PythonCodeExecuteAgainstUnitTestsExecutionStrategySettings
 {
+    protected const string FailingTestsNotCapturedMessage = "Failing tests are not captured correctly. Please contact an Administrator.";
+
     private const string ErrorInTestRegexPattern = @"^ERROR:[\s\S]+(^\w*Error:[\s\S]+)(?=^-{2,})";
     private const string FailedTestRegexPattern = @"^FAIL:[\s\S]+(^\w*Error:[\s\S]+)(?=^-{2,})";
     private const string SuccessTestsRegexPattern = @"^[.]+\s*[-]{2,}.+(?<=\r\n|\r|\n)OK(?=\s*?$)";
@@ -79,7 +81,7 @@ public class PythonCodeExecuteAgainstUnitTestsExecutionStrategy<TSettings> : Pyt
         TestContext test,
         IChecker checker)
     {
-        var message = "Failing tests are not captured correctly. Please contact an Administrator.";
+        var message = FailingTestsNotCapturedMessage;
 
         var errorMatch = this.ErrorsInTestsRegex.Match(processExecutionResult.ReceivedOutput);
         var failedTestMatch = this.FailedTestsRegex.Match(processExecutionResult.ReceivedOutput);
