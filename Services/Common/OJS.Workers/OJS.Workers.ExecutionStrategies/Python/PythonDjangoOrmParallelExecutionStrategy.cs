@@ -34,6 +34,10 @@ public class PythonDjangoOrmParallelExecutionStrategy<TSettings> : PythonDjangoO
     private const string ReportPathPlaceholder = "__OJS_REPORT_PATH__";
     private const string TracebackHeader = "Traceback (most recent call last):";
 
+    private const string NoOutputMessage =
+        "The tests did not complete and produced no output, check if your code exits the program. " +
+        "If the problem persists, please contact an Administrator.";
+
     // Django test runner that records the outcome of every test and writes them to a JSON report.
     // Each result is mapped to the label (tests.test_N) of the test file it belongs to.
     // The report is written only after the whole suite has run, so a missing report means the run did not complete.
@@ -205,7 +209,9 @@ public class PythonDjangoOrmParallelExecutionStrategy<TSettings> : PythonDjangoO
             if (processExecutionResult.Type == ProcessExecutionResultType.Success)
             {
                 processExecutionResult.Type = ProcessExecutionResultType.RunTimeError;
-                processExecutionResult.ErrorOutput = output.Trim();
+                processExecutionResult.ErrorOutput = string.IsNullOrWhiteSpace(output)
+                    ? NoOutputMessage
+                    : output.Trim();
             }
 
             messagesByLabel = testLabels.ToDictionary(l => l, _ => FailingTestsNotCapturedMessage);

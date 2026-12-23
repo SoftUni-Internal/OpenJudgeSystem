@@ -17,9 +17,6 @@ RUN dotnet publish OJS.Servers.Worker.csproj -c Release --verbosity q -o /app
 
 FROM ghcr.io/softuni-internal/judge_worker_base:latest
 
-# TEMP: tblib lets Django's parallel test runner report failures (move to worker_base/python/requirements.txt after testing)
-RUN /root/.pyenv/versions/3.11.5/bin/pip install --no-cache-dir tblib
-
 WORKDIR /app
 COPY --from=build-env /app .
 
